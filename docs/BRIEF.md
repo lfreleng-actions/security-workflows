@@ -1063,7 +1063,8 @@ Common to every lane, matching the sibling repositories:
 `repository`, `ref`, `path_prefix`, `harden_runner_egress`,
 `harden_runner_allowlist`, `harden_runner_supplemental_allowlist`,
 `harden_runner_supplemental_unpinned`, `harden_runner_extra_endpoints`,
-`gerrit_refspec`, `gerrit_project`, `gerrit_branch`, `gerrit_url`, and
+`gerrit_refspec`, `gerrit_project`, `gerrit_branch`, `gerrit_url`,
+`repository_metadata` (all but the Scorecard lane), and
 lane-appropriate `*_permit_fail` toggles. The five `harden_runner_*`
 inputs match every other `*-workflows` repository in name, type and
 default.

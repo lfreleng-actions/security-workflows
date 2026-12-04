@@ -272,6 +272,42 @@ An unpinned list changes under a caller without a commit. The action's
 coordinate it resolved and the commit it read, giving each run an audit
 trail.
 
+## Repository metadata
+
+Every lane except `openssf-scorecard.yaml` starts with a
+`Repository Metadata` job, as the build and release workflows in the
+language repositories do. It runs
+[`repository-metadata-action`](https://github.com/lfreleng-actions/repository-metadata-action)
+and writes a summary of the execution environment, such as the
+repository, event and ref, to the run summary. Under a Gerrit wrapper,
+where the caller sets `gerrit_refspec`, it also reports the Gerrit
+change.
+
+The job is informational:
+
+- It sets `continue-on-error`, so a failure there never fails the run,
+  and no other job needs it or reads its outputs.
+- It holds `contents: read` alone, which every caller already grants;
+  callers need no change.
+- It runs after the input-validation job, so it never checks out
+  unvalidated Gerrit inputs, and it hardens and checks out as the
+  lane's main job does.
+
+One input controls it:
+
+<!-- markdownlint-disable MD013 -->
+
+| Input | Type | Default | Effect |
+| ----- | ---- | ------- | ------ |
+| `repository_metadata` | boolean | `true` | `false` skips the job; set it when another workflow in the same run already writes the section |
+
+<!-- markdownlint-enable MD013 -->
+
+The Scorecard lane has no such job. It would have to harden as that
+lane's scan job does, and the scan job's curated allow-list, fixed by
+the Scorecard API's step restrictions, does not admit the hosts the
+metadata action reaches.
+
 ## Conventions
 
 Shared with `python-`, `go-`, `node-` and `java-workflows`:
