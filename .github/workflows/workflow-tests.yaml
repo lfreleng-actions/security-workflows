@@ -84,6 +84,10 @@ jobs:
         shell: bash
         run: bash tests/scan-summary-steps.sh
 
+      - name: 'Run repository metadata job tests'
+        shell: bash
+        run: bash tests/repository-metadata-steps.sh
+
   # Runs the SonarQube lane's tox steps for real against the fixture in
   # tests/fixtures/tox-python, short of the Sonar analysis, which needs
   # credentials. The legs cover the Python 3.11 floor through each way a

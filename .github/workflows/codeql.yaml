@@ -5,6 +5,7 @@
 # CodeQL static analysis.
 #
 #   validate -> analyze (matrix over languages)
+#   validate -> repository-metadata (informational, never fails the run)
 #
 # The source workflow this replaces was Python-only despite carrying
 # machinery for other languages, and that machinery never ran. Its
@@ -262,6 +263,17 @@ on:
         type: string
         default: ''
 
+      # --- Run summary ---
+      repository_metadata:
+        description: >-
+          Write the repository metadata summary (GitHub environment and,
+          under a Gerrit wrapper, the Gerrit change) to the run summary.
+          Set false when another workflow in the same run already
+          writes it
+        required: false
+        type: boolean
+        default: true
+
 permissions: {}
 
 jobs:
@@ -489,6 +501,81 @@ jobs:
             exit 1
           fi
           echo 'Gerrit inputs validated ✅'
+
+  repository-metadata:
+    name: 'Repository Metadata'
+    # Informational: writes the GitHub environment and, under a
+    # Gerrit wrapper, the Gerrit change to the run summary. No job
+    # needs it, and a failure here must never fail the caller's run.
+    # Needs validate so it never checks out unvalidated Gerrit
+    # inputs.
+    needs: validate
+    if: inputs.repository_metadata
+    runs-on: ${{ inputs.runs_on }}
+    permissions:
+      contents: read  # checkout
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      # One harden-runner step with the policy computed, rather than
+      # two selected by condition: harden-runner declares a 'pre' entry
+      # point and no 'pre-if', so its pre-phase runs whatever a
+      # step-level 'if:' says. Both engaged, the first won, and audit
+      # mode was unreachable however the caller asked for it.
+      - name: 'Load egress allow-list'
+        # yamllint disable-line rule:line-length
+        uses: lfreleng-actions/harden-runner-block-action@65ff87957e1cac2de3203a85dbb07c31810321cb  # v0.16.4
+        with:
+          config: ${{ inputs.harden_runner_allowlist }}
+          # yamllint disable-line rule:line-length
+          supplemental_config: ${{ inputs.harden_runner_supplemental_allowlist }}
+          # A caller naming a list depends on it, so its absence fails
+          # here rather than at the first blocked connection.
+          # yamllint disable-line rule:line-length
+          supplemental_required: ${{ inputs.harden_runner_supplemental_allowlist != '' && 'true' || 'false' }}
+          # yamllint disable-line rule:line-length
+          supplemental_unpinned: ${{ inputs.harden_runner_supplemental_unpinned && 'true' || 'false' }}
+          extra_endpoints: ${{ inputs.harden_runner_extra_endpoints }}
+      - name: 'Harden runner'
+        # yamllint disable-line rule:line-length
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        with:
+          # yamllint disable-line rule:line-length
+          egress-policy: ${{ (inputs.harden_runner_egress == 'audit') && 'audit' || 'block' }}
+          allowed-endpoints: >
+            ${{ env.CONNECTION_ALLOW_LIST }}
+
+      - name: 'Checkout Gerrit change'
+        if: inputs.gerrit_refspec != ''
+        # yamllint disable-line rule:line-length
+        uses: lfreleng-actions/checkout-gerrit-change-action@8721c15dacdd703064df5ade1416f7e5590b65f3  # v1.4.1
+        with:
+          gerrit-refspec: ${{ inputs.gerrit_refspec }}
+          gerrit-project: ${{ inputs.gerrit_project }}
+          # yamllint disable-line rule:line-length
+          gerrit-url: ${{ inputs.gerrit_url != '' && inputs.gerrit_url || vars.GERRIT_URL }}
+          delay: '0s'
+          repository: ${{ inputs.repository || github.repository }}
+          ref: refs/heads/${{ inputs.gerrit_branch }}
+
+      - name: 'Checkout repository'
+        if: inputs.gerrit_refspec == ''
+        # yamllint disable-line rule:line-length
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 'Gather repository metadata'
+        # yamllint disable-line rule:line-length
+        uses: lfreleng-actions/repository-metadata-action@86d18dcd5df51e60696015616d78bb30eff2abad  # v0.6.0
+        with:
+          github_summary: 'true'
+          gerrit_summary: ${{ inputs.gerrit_refspec != '' }}
+          gerrit_refspec: ${{ inputs.gerrit_refspec }}
+          artifact_upload: 'false'
 
   analyze:
     name: 'Analyze (${{ matrix.language }})'
