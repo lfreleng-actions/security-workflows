@@ -40,7 +40,10 @@ echo '== repository-metadata job (informational, never gating)'
 for lane in \
   'codeql.yaml:validate:analyze:analyze' \
   'action-pin-audit.yaml:validate:audit:audit' \
-  'package-hardening-audit.yaml:validate:audit:audit'; do
+  'package-hardening-audit.yaml:validate:audit:audit' \
+  'zizmor.yaml:validate:audit:audit' \
+  'sonarqube-cloud.yaml:validate:scan:scan' \
+  'sonatype-lifecycle.yaml:gerrit-validate:scan:scan'; do
   IFS=: read -r file validate main harden <<< "${lane}"
   echo "-- ${file}"
   wf="${root}/.github/workflows/${file}"
