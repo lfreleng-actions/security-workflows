@@ -81,11 +81,18 @@ jobs:
     outputs:
       seen: ${{ steps.check.outputs.seen }}
     steps:
-      - name: 'Harden runner'
+      - name: 'Load egress allow-list'
         # yamllint disable-line rule:line-length
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: lfreleng-actions/harden-runner-block-action@65ff87957e1cac2de3203a85dbb07c31810321cb  # v0.16.4
         with:
-          egress-policy: audit
+          config: '@92d676d006ece545f46a3ce022d13c5da01e36a7'  # v0.23.3
+      - name: 'Harden runner (block)'
+        # yamllint disable-line rule:line-length
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        with:
+          egress-policy: 'block'
+          allowed-endpoints: >
+            ${{ env.CONNECTION_ALLOW_LIST }}
 
       - name: 'Checkout repository'
         # yamllint disable-line rule:line-length

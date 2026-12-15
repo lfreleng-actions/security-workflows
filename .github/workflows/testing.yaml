@@ -36,8 +36,7 @@ permissions: {}
 jobs:
   # Scan a Maven fixture with a pre-scan build, which exercises the
   # build stage, the independent build/CLI JDK resolution and the scan
-  # itself. Audit egress because a real Maven build reaches artifact
-  # CDNs beyond the allow-listed toolchain set.
+  # itself.
   sonatype-lifecycle-maven:
     name: 'Sonatype Lifecycle (Maven)'
     permissions:
@@ -47,7 +46,6 @@ jobs:
       repository: 'lfreleng-actions/test-maven-project'
       build_type: 'maven'
       mvn_params: '-DskipTests'
-      harden_runner_egress: 'audit'
     secrets:
       nexus_iq_password: ${{ secrets.NEXUS_IQ_PASSWORD }}
 
@@ -96,8 +94,7 @@ jobs:
   # and points the scan at that file rather than the source tree. No
   # 'go mod tidy' runs here. go.sum still matters -- 'go list' verifies
   # checksums against it while resolving -- but it is neither tidied
-  # nor analysed. Audit egress because module downloads reach
-  # proxy.golang.org, beyond the allow-listed toolchain set.
+  # nor analysed.
   # Resolve the Go fixture to one commit, up front. The Go legs and
   # the assertion below each check the fixture out independently, so
   # on a moving default branch they could read different trees: the
@@ -113,11 +110,18 @@ jobs:
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
     steps:
-      - name: 'Harden runner'
+      - name: 'Load egress allow-list'
+        # yamllint disable-line rule:line-length
+        uses: lfreleng-actions/harden-runner-block-action@65ff87957e1cac2de3203a85dbb07c31810321cb  # v0.16.4
+        with:
+          config: '@92d676d006ece545f46a3ce022d13c5da01e36a7'  # v0.23.3
+      - name: 'Harden runner (block)'
         # yamllint disable-line rule:line-length
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
         with:
-          egress-policy: audit
+          egress-policy: 'block'
+          allowed-endpoints: >
+            ${{ env.CONNECTION_ALLOW_LIST }}
       - name: 'Resolve default branch head'
         id: resolve
         shell: bash
@@ -144,7 +148,6 @@ jobs:
       repository: 'lfreleng-actions/test-go-project'
       ref: ${{ needs.go-fixture-ref.outputs.sha }}
       build_type: 'go'
-      build_permit_egress_traffic: true
     secrets:
       nexus_iq_password: ${{ secrets.NEXUS_IQ_PASSWORD }}
 
@@ -167,7 +170,6 @@ jobs:
       ref: ${{ needs.go-fixture-ref.outputs.sha }}
       build_type: 'go'
       go_scan_target: 'sum'
-      build_permit_egress_traffic: true
     secrets:
       nexus_iq_password: ${{ secrets.NEXUS_IQ_PASSWORD }}
 
@@ -191,7 +193,6 @@ jobs:
       ref: ${{ needs.go-fixture-ref.outputs.sha }}
       build_type: 'go'
       scan_mode: 'sbom'
-      build_permit_egress_traffic: true
     secrets:
       nexus_iq_password: ${{ secrets.NEXUS_IQ_PASSWORD }}
 
@@ -200,8 +201,7 @@ jobs:
   # branches -- requirements.txt and bare project metadata -- were
   # verified against the O-RAN-SC projects that motivated the build
   # type, and the no-manifest rejection runs on every PR in
-  # tests/workflow-steps.sh. Audit egress: resolution reaches PyPI and
-  # uv's interpreter downloads.
+  # tests/workflow-steps.sh.
   sonatype-lifecycle-python:
     name: 'Sonatype Lifecycle (Python)'
     permissions:
@@ -210,14 +210,11 @@ jobs:
     with:
       repository: 'lfreleng-actions/test-python-project'
       build_type: 'python'
-      build_permit_egress_traffic: true
     secrets:
       nexus_iq_password: ${{ secrets.NEXUS_IQ_PASSWORD }}
 
   # Exercise the SonarQube Cloud lane's build stage, which is where the
   # lane does its own work; the scan itself is the action's concern.
-  # Audit egress because a real Maven build reaches artifact CDNs beyond
-  # the allow-listed toolchain set.
   #
   # mvn_pom_file is set to Maven's own default rather than left empty,
   # so the input travels end to end at no extra cost: it is validated,
@@ -247,7 +244,6 @@ jobs:
       repository: 'lfreleng-actions/test-maven-project'
       build_type: 'maven'
       mvn_pom_file: 'pom.xml'
-      build_permit_egress_traffic: true
       sonar_organization: 'lfreleng-actions'
       sonar_project_key: 'lfreleng-actions_test-maven-project'
     secrets:
@@ -277,7 +273,6 @@ jobs:
       repository: 'lfreleng-actions/test-maven-project'
       build_type: 'maven'
       analysis_mode: 'cli'
-      build_permit_egress_traffic: true
       sonar_organization: 'lfreleng-actions'
       sonar_project_key: 'lfreleng-actions_test-maven-project'
     secrets:
@@ -299,7 +294,6 @@ jobs:
       repository: 'lfreleng-actions/test-go-project'
       ref: ${{ needs.go-fixture-ref.outputs.sha }}
       build_type: 'go'
-      build_permit_egress_traffic: true
       sonar_organization: 'lfreleng-actions'
       sonar_project_key: 'lfreleng-actions_test-go-project'
     secrets:
@@ -470,11 +464,18 @@ jobs:
     permissions: {}
     timeout-minutes: 5
     steps:
-      - name: 'Harden runner'
+      - name: 'Load egress allow-list'
+        # yamllint disable-line rule:line-length
+        uses: lfreleng-actions/harden-runner-block-action@65ff87957e1cac2de3203a85dbb07c31810321cb  # v0.16.4
+        with:
+          config: '@92d676d006ece545f46a3ce022d13c5da01e36a7'  # v0.23.3
+      - name: 'Harden runner (block)'
         # yamllint disable-line rule:line-length
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
         with:
-          egress-policy: audit
+          egress-policy: 'block'
+          allowed-endpoints: >
+            ${{ env.CONNECTION_ALLOW_LIST }}
       - name: 'Require aggregate coverage paths'
         shell: bash
         env:
@@ -511,11 +512,18 @@ jobs:
     permissions: {}
     timeout-minutes: 5
     steps:
-      - name: 'Harden runner'
+      - name: 'Load egress allow-list'
+        # yamllint disable-line rule:line-length
+        uses: lfreleng-actions/harden-runner-block-action@65ff87957e1cac2de3203a85dbb07c31810321cb  # v0.16.4
+        with:
+          config: '@92d676d006ece545f46a3ce022d13c5da01e36a7'  # v0.23.3
+      - name: 'Harden runner (block)'
         # yamllint disable-line rule:line-length
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
         with:
-          egress-policy: audit
+          egress-policy: 'block'
+          allowed-endpoints: >
+            ${{ env.CONNECTION_ALLOW_LIST }}
       - name: 'Require the paths to appear in the scan arguments'
         shell: bash
         env:
@@ -575,11 +583,18 @@ jobs:
       contents: read
     timeout-minutes: 5
     steps:
-      - name: 'Harden runner'
+      - name: 'Load egress allow-list'
+        # yamllint disable-line rule:line-length
+        uses: lfreleng-actions/harden-runner-block-action@65ff87957e1cac2de3203a85dbb07c31810321cb  # v0.16.4
+        with:
+          config: '@92d676d006ece545f46a3ce022d13c5da01e36a7'  # v0.23.3
+      - name: 'Harden runner (block)'
         # yamllint disable-line rule:line-length
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
         with:
-          egress-policy: audit
+          egress-policy: 'block'
+          allowed-endpoints: >
+            ${{ env.CONNECTION_ALLOW_LIST }}
       - name: 'Checkout fixture'
         # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -702,11 +717,18 @@ jobs:
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
     steps:
-      - name: 'Harden runner'
+      - name: 'Load egress allow-list'
         # yamllint disable-line rule:line-length
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: lfreleng-actions/harden-runner-block-action@65ff87957e1cac2de3203a85dbb07c31810321cb  # v0.16.4
         with:
-          egress-policy: audit
+          config: '@92d676d006ece545f46a3ce022d13c5da01e36a7'  # v0.23.3
+      - name: 'Harden runner (block)'
+        # yamllint disable-line rule:line-length
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        with:
+          egress-policy: 'block'
+          allowed-endpoints: >
+            ${{ env.CONNECTION_ALLOW_LIST }}
       - name: 'Resolve default branch head'
         id: resolve
         shell: bash
